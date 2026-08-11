@@ -3,6 +3,7 @@
 import csv
 import os
 import sys
+import unicodedata
 
 RUTA_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recetas_saludables.csv")
 
@@ -10,6 +11,11 @@ RUTA_CSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recetas_sal
 def cargar_recetas(ruta):
     with open(ruta, encoding="utf-8", newline="") as fichero:
         return list(csv.DictReader(fichero))
+
+
+def normalizar(texto):
+    descompuesto = unicodedata.normalize("NFD", texto.lower())
+    return "".join(c for c in descompuesto if not unicodedata.combining(c))
 
 
 def a_numero(texto, por_defecto=0.0):
@@ -89,29 +95,32 @@ def ver_detalle(recetas):
 
 
 def buscar_por_nombre(recetas):
-    texto = preguntar("\nTexto a buscar en el nombre: ").lower()
+    texto = preguntar("\nTexto a buscar en el nombre: ")
     if not texto:
         print("Hay que escribir algún texto.")
         return
+    buscado = normalizar(texto)
     mostrar_cabecera("Recetas cuyo nombre contiene '{}'".format(texto))
-    mostrar_listado([r for r in recetas if texto in r["nombre"].lower()])
+    mostrar_listado([r for r in recetas if buscado in normalizar(r["nombre"])])
 
 
 def buscar_por_ingrediente(recetas):
-    texto = preguntar("\nIngrediente a buscar: ").lower()
+    texto = preguntar("\nIngrediente a buscar: ")
     if not texto:
         print("Hay que escribir algún ingrediente.")
         return
+    buscado = normalizar(texto)
     mostrar_cabecera("Recetas con '{}'".format(texto))
-    mostrar_listado([r for r in recetas if texto in r["ingredientes"].lower()])
+    mostrar_listado([r for r in recetas if buscado in normalizar(r["ingredientes"])])
 
 
 def filtrar_por_categoria(recetas):
     categorias = sorted({r["categoria"] for r in recetas})
     print("\nCategorías disponibles: {}".format(", ".join(categorias)))
-    texto = preguntar("Categoría: ").lower()
+    texto = preguntar("Categoría: ")
+    buscada = normalizar(texto)
     mostrar_cabecera("Recetas de la categoría '{}'".format(texto))
-    mostrar_listado([r for r in recetas if r["categoria"].lower() == texto])
+    mostrar_listado([r for r in recetas if normalizar(r["categoria"]) == buscada])
 
 
 def filtrar_por_calorias(recetas):
@@ -171,14 +180,18 @@ def main():
         mostrar_menu()
         try:
             opcion = preguntar("Elige una opción: ")
-        except EOFError:
+        except (EOFError, KeyboardInterrupt):
             print("")
             return 0
         if opcion == "0":
             print("¡Hasta la próxima!")
             return 0
         if opcion in acciones:
-            acciones[opcion](recetas)
+            try:
+                acciones[opcion](recetas)
+            except (EOFError, KeyboardInterrupt):
+                print("")
+                return 0
         else:
             print("Opción no válida.")
 
